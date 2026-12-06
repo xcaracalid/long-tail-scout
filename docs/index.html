@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Long Tail Scout — Solana Agent</title>
+<style>
+  :root { --bg:#0b0e14; --panel:#121722; --line:#232b3a; --txt:#dbe4f3; --mut:#8494ad; --grn:#3fb96f; --yel:#d9a62e; --red:#d95555; --acc:#7ee787; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:14px/1.5 "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+  header { padding:28px 20px 8px; max-width:1100px; margin:0 auto; }
+  h1 { font-size:26px; margin:0 0 4px; letter-spacing:.5px; }
+  h1 .tail { color:var(--acc); }
+  .sub { color:var(--mut); margin:0 0 14px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:10px 0 4px; }
+  .chip { border:1px solid var(--line); background:var(--panel); padding:4px 10px; border-radius:20px; font-size:12px; }
+  .chip b { color:#fff; }
+  .w { color:var(--grn); } .m { color:var(--yel); } .a { color:var(--red); }
+  main { max-width:1100px; margin:0 auto; padding:10px 20px 30px; }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  th, td { padding:8px 10px; text-align:right; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--mut); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.4px; }
+  td:first-child, th:first-child, td:nth-child(2), th:nth-child(2) { text-align:left; }
+  .badge { padding:2px 8px; border-radius:4px; font-size:11px; font-weight:700; }
+  .b-WATCH { background:#12351f; color:var(--grn); } .b-MONITOR { background:#3a2f10; color:var(--yel); } .b-AVOID { background:#3d1717; color:var(--red); }
+  .score { font-weight:700; color:#fff; }
+  .pos { color:var(--grn); } .neg { color:var(--red); }
+  details { text-align:left; white-space:normal; min-width:220px; }
+  summary { cursor:pointer; color:var(--mut); font-size:12px; }
+  details ul { margin:6px 0 2px; padding-left:16px; color:var(--mut); font-size:12px; }
+  h2 { font-size:16px; margin:26px 0 8px; }
+  .how { color:var(--mut); max-width:75ch; }
+  footer { max-width:1100px; margin:0 auto; padding:0 20px 30px; color:var(--mut); font-size:12px; }
+  a { color:var(--acc); }
+  @media (max-width:760px){ .hideS{ display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>LONG TAIL <span class="tail">SCOUT</span></h1>
+  <p class="sub">An autonomous agent that scans the long tail of Solana tokens, scores each one, and keeps a watchlist with a fully reasoned decision log. It never trades — its job is to watch, score, and explain.</p>
+  <div class="chips" id="chips"></div>
+</header>
+<main>
+  <table>
+    <thead><tr>
+      <th>Score</th><th>Token</th><th>Price</th><th>Liquidity</th><th>Vol 24h</th>
+      <th class="hideS">Δ 1h</th><th>Δ 24h</th><th class="hideS">Buys/Sells</th><th class="hideS">Age</th><th>Decision</th><th>Why</th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="11">Loading…</td></tr></tbody>
+  </table>
+
+  <h2>How the agent decides</h2>
+  <p class="how">Each token is scored 0–100 from five explainable components: liquidity depth (30), 24h volume turnover (20), 24h price momentum (20), buy/sell balance (15), and pool maturity (15). Hard risk filters override the score — sub-$5k liquidity, extreme sell pressure, or a fresh thin pool is an automatic AVOID. Score ≥ 65 is WATCH, 40–64 is MONITOR, below that AVOID. Every decision is written to an append-only log with its reasons, so the agent's judgement can be audited run by run.</p>
+</main>
+<footer>
+  <p>Data by Coingecko API · Built for the Long Tail Hackathon (Superteam × CoinGecko), AI Agents track · Prices and scores are research signals, not financial advice.</p>
+</footer>
+<script>
+const fmt$ = n => '$' + Math.round(n).toLocaleString('en-US');
+const pct = n => (n > 0 ? '+' : '') + n.toFixed(1) + '%';
+fetch('data.json').then(r => r.json()).then(d => {
+  document.getElementById('chips').innerHTML =
+    `<span class="chip">Network <b>Solana</b></span>` +
+    `<span class="chip">Scanned <b>${d.tokens_scanned}</b></span>` +
+    `<span class="chip"><span class="w">●</span> WATCH <b>${d.counts.WATCH}</b></span>` +
+    `<span class="chip"><span class="m">●</span> MONITOR <b>${d.counts.MONITOR}</b></span>` +
+    `<span class="chip"><span class="a">●</span> AVOID <b>${d.counts.AVOID}</b></span>` +
+    `<span class="chip">Last run <b>${new Date(d.run_at).toLocaleString()}</b></span>` +
+    `<span class="chip">Source <b>${d.source}</b></span>`;
+  document.getElementById('rows').innerHTML = d.tokens.map(t => `<tr>
+    <td class="score">${t.score}</td>
+    <td><b>${t.token}</b></td>
+    <td>$${t.price_usd < 0.01 ? t.price_usd.toExponential(2) : t.price_usd.toFixed(4)}</td>
+    <td>${fmt$(t.reserve_usd)}</td>
+    <td>${fmt$(t.volume_24h_usd)}</td>
+    <td class="hideS ${t.change_1h_pct >= 0 ? 'pos' : 'neg'}">${pct(t.change_1h_pct)}</td>
+    <td class="${t.change_24h_pct >= 0 ? 'pos' : 'neg'}">${pct(t.change_24h_pct)}</td>
+    <td class="hideS">${t.buys_24h}/${t.sells_24h}</td>
+    <td class="hideS">${t.age_hours}h</td>
+    <td><span class="badge b-${t.decision}">${t.decision}</span></td>
+    <td><details><summary>reasons</summary><ul>${t.reasons.map(r => `<li>${r}</li>`).join('')}</ul></details></td>
+  </tr>`).join('');
+}).catch(e => {
+  document.getElementById('rows').innerHTML = '<tr><td colspan="11">Could not load data.json — run the agent first.</td></tr>';
+});
+</script>
+</body>
+</html>
